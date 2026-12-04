@@ -114,48 +114,54 @@ private:
     Token chitaiChislo() {
         int startLiniya = liniya;
         int startPoz = poz;
-        string tekst = "";
-        bool dvoichno = false;
-
-      
-        if (krut == '0') {
+        string tekst;
+        while (etoChislo(krut)) {
+            tekst += krut;
             perepisk();
-            if (etoChislo(krut)) {
-                tekst = "0";
-                while (etoChislo(krut)) {
-                    tekst += krut;
-                    perepisk();
-                }
-                errors += "Nekorrektnoe chislo Stroka: " + to_string(startLiniya) +
-                    ", Poz: " + to_string(startPoz) + " vedushie nuli zaprescheny v lekseme '" + tekst + "'\n";
-                return sozdaiToken(INT_TOK, tekst, startLiniya, startPoz);
-            }
-            tekst = "0";
-        } else {
+        }
+
+        bool vedushieNuli = tekst.size() > 1 && tekst.front() == '0';
+        if (etoBukva(krut)) {
+            do {
+                tekst += krut;
+                perepisk();
+            } while (etoBukva(krut) || etoChislo(krut));
+
+            errors += "Invalid identifier at line " + to_string(startLiniya) +
+                ", column " + to_string(startPoz) + ": '" + tekst +
+                "' must start with a letter\n";
+            return sozdaiToken(ID_TOK, tekst, startLiniya, startPoz);
+        }
+
+        bool dvoichno = krut == '.' || krut == ',';
+        const char* prichina = vedushieNuli ? "leading zeros are not allowed" : nullptr;
+        if (dvoichno) {
+            if (krut == ',')
+                prichina = "use a decimal point instead of a comma";
+            tekst += krut;
+            perepisk();
+            if (!etoChislo(krut) && !prichina)
+                prichina = "expected a digit after the decimal point";
             while (etoChislo(krut)) {
                 tekst += krut;
                 perepisk();
             }
-        }
-
-        if(krut=='.'){
-            dvoichno=true;
-            tekst+=krut;
-            perepisk();
-
-            if(!etoChislo(krut)) errors+="Oshibka v linii "+to_string(liniya)+", poz "+to_string(poz)+": ozhidaetsya cifra posle tochki\n";
-            
-            while(etoChislo(krut)){
-                tekst+=krut;
-                perepisk();
+            if (etoBukva(krut)) {
+                if (!prichina)
+                    prichina = "letters are not allowed in a number";
+                do {
+                    tekst += krut;
+                    perepisk();
+                } while (etoBukva(krut) || etoChislo(krut));
             }
         }
-        if(etoBukva(krut)){errors+=" oshibka v lini"+to_string(startLiniya)+" pos"+to_string(startPoz)+"neckoretnoe chislo "+'\n';
-        while(etoBukva(krut) ||     etoChislo(krut)){
-            perepisk();
+
+        if (prichina) {
+            errors += "Invalid number at line " + to_string(startLiniya) +
+                ", column " + to_string(startPoz) + ": '" + tekst + "': " +
+                prichina + '\n';
         }
-        }
-        return sozdaiToken(dvoichno?DOUBLE_TOK:INT_TOK,tekst,startLiniya,startPoz);
+        return sozdaiToken(dvoichno ? DOUBLE_TOK : INT_TOK, tekst, startLiniya, startPoz);
     }
 
 public:
