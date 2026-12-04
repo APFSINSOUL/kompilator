@@ -1,7 +1,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include "SintAnal.h"
+#include "SemAnal.h"
 
 int main() {
     Leleanal lexer("input.txt");
@@ -25,6 +25,12 @@ int main() {
     std::ofstream output("output.txt", std::ios::app);
     output << "\nTokens:\n" << tokeny.str() << '\n' << sintaksis.str() << '\n';
     bool uspeh = sintaksisVeren && !lexer.estOshibki();
+    if (uspeh) {
+        SemAnal semantika(output);
+        uspeh = semantika.analiz(parser);
+    } else {
+        output << "Semantic analysis skipped because of lexical or syntax errors.\n";
+    }
 
     output.close();
     if (!output) {

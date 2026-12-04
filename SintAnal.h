@@ -4,6 +4,7 @@
 #include "leleleanal.h"
 
 class SintAnal {
+    friend class SemAnal;
 private:
     struct Uzel {
         string imya;
@@ -12,6 +13,7 @@ private:
         Uzel* poslednii = nullptr;
         Uzel* sleduyushchii = nullptr;
         Uzel* vydelenRanee;
+        Token leksema{};
     };
 
     struct Oshibka {};
@@ -22,6 +24,7 @@ private:
     Token token;
     Token sleduyushchii;
     Uzel* vydelen = nullptr;
+    Uzel* koren = nullptr;
     int kolvoOshibok = 0;
 
     Uzel* dobavit(Uzel* roditel, const string& imya) {
@@ -71,7 +74,7 @@ private:
     }
 
     void vzyatTekushchii(Uzel* uzel) {
-        dobavit(uzel, "'" + token.tekst + "'");
+        dobavit(uzel, "'" + token.tekst + "'")->leksema = token;
         prodvinut();
     }
 
@@ -266,7 +269,7 @@ public:
     bool analiz() {
         sleduyushchii = prochitatToken();
         prodvinut();
-        Uzel* koren = dobavit(nullptr, "Function");
+        koren = dobavit(nullptr, "Function");
         otchet << "Syntax Errors:\n";
         try {
             zagolovok(koren);
