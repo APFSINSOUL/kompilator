@@ -24,14 +24,11 @@ private:
 
     int kolvo;
     
-    int hesh(const  string& str) 
-    
-    {
-        int h = 0;
-        for (int i = 0; i < str.length(); i++) {
-            h = h * 31 + str[i];
-        }
-        return (h % razmer + razmer) % razmer;
+    int hesh(const string& str) const {
+        unsigned int h = 0;
+        for (unsigned char c : str)
+            h = h * 31u + c;
+        return static_cast<int>(h % static_cast<unsigned int>(razmer));
     }
     
 public:

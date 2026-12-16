@@ -12,9 +12,7 @@ enum TokenType {
     ID_TOK,
     INT_TOK,
     DOUBLE_TOK,
-    BEGIN_TOK,
-    END_TOK,
-    RETURN_TOK,
+    RETURN_TOK = 6, // Preserve token numbers in the report.
     INT_TYPE_TOK,
     DOUBLE_TYPE_TOK,
     PLUS_TOK,
@@ -41,7 +39,7 @@ struct Token {
 class Leleanal {
 private:
     ifstream fil;
-    char krut;
+    char krut = '\0';
     int liniya;
     int poz;
     HashTablisa* hashTablisa;
@@ -58,12 +56,13 @@ private:
                 poz++;
             }
         } else {
-            krut='\0';
+            krut = '\0';
+            ++poz;
         }
     }
 
     void propuskProbel() {
-        while(krut==' '||krut=='\t'||krut=='\n'||krut=='\r'){
+        while(fil && (krut==' '||krut=='\t'||krut=='\n'||krut=='\r')){
             perepisk();
         }
     }
@@ -84,7 +83,8 @@ private:
         t.poz=startPoz;
         t.indeksHasha=hashTablisa->dobavit(tekst,tip);
         if (t.indeksHasha==-1){
-            errors+= "OSHIBKA V LINII"+to_string(startLiniya)+": perepolnenie Hash Lecsema"+ tekst;
+            errors += "Hash table overflow at line " + to_string(startLiniya) +
+                ", column " + to_string(startPoz) + ": cannot store '" + tekst + "'\n";
         }
         return t;
     }
@@ -94,14 +94,22 @@ private:
         int startPoz=poz;
         string tekst="";
 
+        bool digits = false;
+        bool invalid = false;
         while(etoBukva(krut)||etoChislo(krut)){
+            if (etoChislo(krut))
+                digits = true;
+            else if (digits)
+                invalid = true;
             tekst+=krut;
             perepisk();
         }
 
-        if(tekst=="Begin")return sozdaiToken(BEGIN_TOK,tekst,startLiniya,startPoz);
-
-        if(tekst=="End")return sozdaiToken(END_TOK,tekst,startLiniya,startPoz);
+        if (invalid) {
+            errors += "Invalid identifier at line " + to_string(startLiniya) +
+                ", column " + to_string(startPoz) + ": '" + tekst +
+                "' cannot contain letters after digits\n";
+        }
 
         if(tekst=="return")return sozdaiToken(RETURN_TOK,tekst,startLiniya,startPoz);
         if(tekst=="int")return sozdaiToken(INT_TYPE_TOK,tekst,startLiniya,startPoz);
@@ -120,7 +128,6 @@ private:
             perepisk();
         }
 
-        bool vedushieNuli = tekst.size() > 1 && tekst.front() == '0';
         if (etoBukva(krut)) {
             do {
                 tekst += krut;
@@ -134,7 +141,7 @@ private:
         }
 
         bool dvoichno = krut == '.' || krut == ',';
-        const char* prichina = vedushieNuli ? "leading zeros are not allowed" : nullptr;
+        const char* prichina = nullptr;
         if (dvoichno) {
             if (krut == ',')
                 prichina = "use a decimal point instead of a comma";
@@ -166,7 +173,7 @@ private:
 
 public:
     Leleanal(const string& filname){
-        fil.open(filname);
+        fil.open(filname, ios::binary);
         hashTablisa=new HashTablisa();
         liniya=1;
         poz=0;
@@ -179,40 +186,40 @@ public:
     }
 
     Token sleduiToken(){
-        propuskProbel();
+        while (true) {
+            propuskProbel();
 
-        if(krut=='\0')return sozdaiToken(KONEZ_TOK,"KONEZ",liniya,poz);
+            if (!fil) return Token{KONEZ_TOK, "KONEZ", liniya, poz, -1};
 
-        int startLiniya=liniya;
-        int startPoz=poz;
+            int startLiniya=liniya;
+            int startPoz=poz;
 
-        if(etoBukva(krut))return chitaiId();
+            if(etoBukva(krut))return chitaiId();
         
-        if(etoChislo(krut))return chitaiChislo();
+            if(etoChislo(krut))return chitaiChislo();
 
-        char c=krut;
-        perepisk();
+            char c=krut;
+            perepisk();
 
-        switch(c){
-            case'+':return sozdaiToken(PLUS_TOK,"+",startLiniya,startPoz);
-            case'-':return sozdaiToken(MINUS_TOK,"-",startLiniya,startPoz);
-            case'*':return sozdaiToken(MUL_TOK,"*",startLiniya,startPoz);
-            case'/':return sozdaiToken(DIV_TOK,"/",startLiniya,startPoz);
+            switch(c){
+                case'+':return sozdaiToken(PLUS_TOK,"+",startLiniya,startPoz);
+                case'-':return sozdaiToken(MINUS_TOK,"-",startLiniya,startPoz);
+                case'*':return sozdaiToken(MUL_TOK,"*",startLiniya,startPoz);
+                case'/':return sozdaiToken(DIV_TOK,"/",startLiniya,startPoz);
 
+                case'=':return sozdaiToken(ASSIGN_TOK,"=",startLiniya,startPoz);
+                case'(':return sozdaiToken(LPAREN_TOK,"(",startLiniya,startPoz);
+                case')':return sozdaiToken(RPAREN_TOK,")",startLiniya,startPoz);
+                case'{':return sozdaiToken(LBRACE_TOK,"{",startLiniya,startPoz);
 
-            case'=':return sozdaiToken(ASSIGN_TOK,"=",startLiniya,startPoz);
-            case'(':return sozdaiToken(LPAREN_TOK,"(",startLiniya,startPoz);
-            case')':return sozdaiToken(RPAREN_TOK,")",startLiniya,startPoz);
-            case'{':return sozdaiToken(LBRACE_TOK,"{",startLiniya,startPoz);
-
-
-
-            case'}':return sozdaiToken(RBRACE_TOK,"}",startLiniya,startPoz);
-            case';':return sozdaiToken(TOCHZAP_TOK,";",startLiniya,startPoz);
-            case',':return sozdaiToken(ZAPETAI_TOK,",",startLiniya,startPoz);
-            default:
-                errors+="Oshibka v linii "+to_string(startLiniya)+", poz "+to_string(startPoz)+": vstrechen neozhidanny simvol '"+c+"'\n";
-                return sleduiToken();
+                case'}':return sozdaiToken(RBRACE_TOK,"}",startLiniya,startPoz);
+                case';':return sozdaiToken(TOCHZAP_TOK,";",startLiniya,startPoz);
+                case',':return sozdaiToken(ZAPETAI_TOK,",",startLiniya,startPoz);
+                default:
+                    errors += "Unexpected character at line " + to_string(startLiniya) +
+                        ", column " + to_string(startPoz) + ": '" +
+                        (c == '\0' ? string("\\0") : string(1, c)) + "'\n";
+            }
         }
     }
 
